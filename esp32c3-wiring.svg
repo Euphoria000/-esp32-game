@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1340" height="890" viewBox="0 0 1340 890" role="img" aria-labelledby="title desc">
+  <title id="title">ESP32-C3 流体显示接线图</title>
+  <desc id="desc">ESP32-C3-DevKitM-1 的 GPIO4 接 OLED 和 MPU6050 的 SDA，GPIO5 接两者的 SCL。模块共用 3.3 V 和地。可通过板上的 Micro-USB 由电脑或 PowerBoost 1000C 供电。</desc>
+  <defs>
+    <style>
+      text { font-family: "Microsoft YaHei", "Noto Sans CJK SC", "PingFang SC", sans-serif; fill: #182a35; }
+      .title { font-size: 35px; font-weight: 700; }
+      .part { font-size: 23px; font-weight: 700; }
+      .label { font-size: 16px; font-weight: 700; }
+      .note { font-size: 16px; fill: #405b69; }
+      .sub { font-size: 18px; fill: #405b69; }
+      .box { fill: #fff; stroke: #aabfc9; stroke-width: 2; }
+      .wire { fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+      .pwr { stroke: #ad363c; }
+      .gnd { stroke: #263541; }
+      .sda { stroke: #126c57; }
+      .scl { stroke: #235f9f; }
+      .usb { stroke: #93601e; }
+      .bridge { fill: none; stroke: #f5f9fb; stroke-width: 13; }
+      .pwrDot { fill: #ad363c; }
+      .gndDot { fill: #263541; }
+      .sdaDot { fill: #126c57; }
+      .sclDot { fill: #235f9f; }
+    </style>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0 0 L7 3.5 L0 7 Z" fill="#93601e"/>
+    </marker>
+  </defs>
+  <rect width="1340" height="890" fill="#eaf1f5"/>
+  <rect x="20" y="20" width="1300" height="850" rx="16" fill="#f5f9fb" stroke="#c2d2da" stroke-width="2"/>
+  <text x="52" y="71" class="title">ESP32-C3 流体显示接线图</text>
+  <text x="54" y="106" class="sub">ESP32-C3-DevKitM-1 · SSD1306 128×64 · MPU6050</text>
+
+  <g id="power">
+    <rect class="box" x="54" y="140" width="246" height="80" rx="9"/>
+    <text x="70" y="171" class="part">电脑 USB</text>
+    <text x="70" y="200" class="note">供电、烧录和串口</text>
+
+    <rect class="box" x="54" y="248" width="246" height="94" rx="9"/>
+    <text x="70" y="279" class="part">PowerBoost 1000C</text>
+    <text x="70" y="306" class="note">USB-A 输出约 5.2 V</text>
+    <text x="70" y="328" class="note">电池和充电接法沿用电源图</text>
+
+    <rect class="box" x="762" y="140" width="470" height="210" rx="10"/>
+    <text x="784" y="177" class="part">ESP32-C3-DevKitM-1</text>
+    <text x="784" y="218" class="label">Micro-USB 口</text>
+    <text x="784" y="253" class="note">两种 USB 电源择一接入</text>
+    <text x="784" y="277" class="note">从 3V3 排针给 OLED 和 MPU6050 供电</text>
+    <text x="810" y="318" text-anchor="middle" class="label">3V3</text>
+    <text x="928" y="318" text-anchor="middle" class="label">GND</text>
+    <text x="1046" y="318" text-anchor="middle" class="label">GPIO4</text>
+    <text x="1164" y="318" text-anchor="middle" class="label">GPIO5</text>
+    <text x="810" y="339" text-anchor="middle" class="note">J1-2/3</text>
+    <text x="928" y="339" text-anchor="middle" class="note">任一 GND</text>
+    <text x="1046" y="339" text-anchor="middle" class="note">J3-11</text>
+    <text x="1164" y="339" text-anchor="middle" class="note">J3-10</text>
+
+    <path class="wire usb" d="M300 178 H465 L519 211 H751" marker-end="url(#arrow)"/>
+    <path class="wire usb" d="M300 293 H465 L495 245"/>
+    <circle cx="519" cy="211" r="5" fill="#93601e"/>
+    <text x="552" y="195" class="label">USB 线</text>
+    <text x="523" y="243" class="note">二选一，手动换线</text>
+  </g>
+
+  <g id="i2c-and-power">
+    <path id="net-3v3" class="wire pwr" d="M810 350 V406 H104 V584"/>
+    <path id="net-gnd" class="wire gnd" d="M928 350 V442 H206 V584"/>
+    <path id="net-sda" class="wire sda" d="M1046 350 V478 H308 V584"/>
+    <path id="net-scl" class="wire scl" d="M1164 350 V514 H410 V584"/>
+    <path class="bridge" d="M104 412 V579 M206 448 V579 M308 484 V579 M508 412 V579 M610 448 V579 M712 484 V579"/>
+    <path class="wire pwr" d="M104 406 V584 M508 406 V584"/>
+    <path class="wire gnd" d="M206 442 V584 M610 442 V584"/>
+    <path class="wire sda" d="M308 478 V584 M712 478 V584"/>
+    <path class="wire scl" d="M814 514 V584"/>
+    <circle cx="508" cy="406" r="5" class="pwrDot"/>
+    <circle cx="610" cy="442" r="5" class="gndDot"/>
+    <circle cx="712" cy="478" r="5" class="sdaDot"/>
+    <circle cx="814" cy="514" r="5" class="sclDot"/>
+    <text x="838" y="398" class="label">+3V3</text>
+    <text x="953" y="434" class="label">GND</text>
+    <text x="1071" y="470" class="label">SDA</text>
+    <text x="1189" y="506" class="label">SCL</text>
+  </g>
+
+  <g id="peripherals">
+    <rect class="box" x="54" y="584" width="392" height="125" rx="9"/>
+    <text x="104" y="611" text-anchor="middle" class="label">VCC</text>
+    <text x="206" y="611" text-anchor="middle" class="label">GND</text>
+    <text x="308" y="611" text-anchor="middle" class="label">SDA</text>
+    <text x="410" y="611" text-anchor="middle" class="label">SCL</text>
+    <text x="74" y="651" class="part">SSD1306 OLED</text>
+    <text x="74" y="681" class="note">地址 0x3C 或 0x3D · 以模块丝印为准</text>
+
+    <rect class="box" x="470" y="584" width="392" height="125" rx="9"/>
+    <text x="508" y="611" text-anchor="middle" class="label">VCC</text>
+    <text x="610" y="611" text-anchor="middle" class="label">GND</text>
+    <text x="712" y="611" text-anchor="middle" class="label">SDA</text>
+    <text x="814" y="611" text-anchor="middle" class="label">SCL</text>
+    <text x="490" y="651" class="part">MPU6050</text>
+    <text x="490" y="681" class="note">AD0 接 GND · 地址 0x68</text>
+  </g>
+
+  <g id="pullups">
+    <rect class="box" x="889" y="567" width="365" height="160" rx="9"/>
+    <text x="910" y="597" class="label">总线上拉 · 模块无板载上拉时加装</text>
+    <text x="913" y="639" class="label">SDA</text>
+    <path class="wire sda" d="M968 633 H1013"/>
+    <rect x="1013" y="622" width="102" height="22" fill="#fff" stroke="#334750" stroke-width="2"/>
+    <text x="1064" y="638" text-anchor="middle" class="note">R1 4.7 kΩ</text>
+    <path class="wire pwr" d="M1115 633 H1153"/>
+    <text x="1167" y="639" class="label">+3V3</text>
+    <text x="913" y="679" class="label">SCL</text>
+    <path class="wire scl" d="M968 673 H1013"/>
+    <rect x="1013" y="662" width="102" height="22" fill="#fff" stroke="#334750" stroke-width="2"/>
+    <text x="1064" y="678" text-anchor="middle" class="note">R2 4.7 kΩ</text>
+    <path class="wire pwr" d="M1115 673 H1153"/>
+    <text x="1167" y="679" class="label">+3V3</text>
+    <text x="910" y="710" class="note">相同名称连接到图中的同一条线</text>
+  </g>
+
+  <line x1="54" x2="1254" y1="750" y2="750" stroke="#cbdce3" stroke-width="2"/>
+  <text x="54" y="781" class="note">信号和上拉均使用 3.3 V。按丝印识别引脚，SDA 和 SCL 分开接。优先用短线并固定接头。</text>
+  <text x="54" y="810" class="note">从显示屏正面看，MPU6050 的 +X 朝右、+Y 朝上。两块模块的 GND 都连到开发板地。</text>
+  <text x="54" y="839" class="note">固件目标 esp32c3 · GPIO4 SDA · GPIO5 SCL · I²C 初始 100 kHz · 串口 115200</text>
+</svg>

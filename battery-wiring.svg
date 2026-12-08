@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="916" viewBox="0 0 1400 916" role="img" aria-labelledby="title desc">
+  <title id="title">UNO OLED 可充电锂电供电接线图</title>
+  <desc id="desc">5V USB 适配器接 PowerBoost 1000C 的 Micro USB 充电口。带保护的单节锂电池插入模块 JST-PH 电池口。开关接 EN 和 GND。模块 USB-A 输出用可拔插的 USB 线连接 UNO 的 USB 口。UNO 的 3.3V、GND、A4 和 A5 分别并联到 SSD1306 和 MPU6050。</desc>
+  <defs>
+    <style>
+      text { font-family: "Microsoft YaHei", "Noto Sans CJK SC", "PingFang SC", sans-serif; fill: #17251f; }
+      .heading { font-size: 36px; font-weight: 700; }
+      .subtitle { font-size: 20px; fill: #456459; }
+      .section { font-size: 17px; font-weight: 700; fill: #456459; }
+      .part { font-size: 23px; font-weight: 700; }
+      .pin { font-size: 17px; font-weight: 700; }
+      .note { font-size: 16px; fill: #365248; }
+      .legend { font-size: 16px; font-weight: 700; }
+      .box { fill: #fff; stroke: #b7cfc4; stroke-width: 2; }
+      .wire { fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+      .supply { stroke: #ac3737; }
+      .ground { stroke: #27313a; }
+      .sda { stroke: #196f62; }
+      .scl { stroke: #275c9c; }
+      .control { stroke: #81549b; }
+      .cable { stroke: #976124; stroke-width: 5; }
+      .terminal { fill: #fff; stroke-width: 2.5; }
+    </style>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0 0 L7 3.5 L0 7 Z" fill="#976124"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="916" fill="#edf4ef"/>
+  <rect x="24" y="24" width="1352" height="868" rx="20" fill="#f8fbf9" stroke="#c4d8ce" stroke-width="2"/>
+  <text x="58" y="84" class="heading">UNO OLED 可充电锂电供电</text>
+  <text x="60" y="122" class="subtitle">PowerBoost 1000C · 3.7 V 单节锂电池 · UNO USB 供电</text>
+  <text x="60" y="168" class="section">电源与充电</text>
+
+  <g id="power-parts">
+    <rect class="box" x="60" y="190" width="250" height="96" rx="10"/>
+    <text x="79" y="226" class="part">USB 充电器</text>
+    <text x="79" y="258" class="note">5 V ⎓ 2 A，Micro USB 线</text>
+
+    <rect class="box" x="60" y="316" width="250" height="133" rx="10"/>
+    <text x="79" y="350" class="part">1S LiPo 电池</text>
+    <text x="79" y="380" class="note">3.7 V / 2500 mAh，带保护板</text>
+    <text x="79" y="410" class="note">4.2 V 充满 · JST-PH 2 针</text>
+    <text x="285" y="364" class="pin">+</text>
+    <text x="285" y="400" class="pin">−</text>
+
+    <rect class="box" x="485" y="190" width="365" height="259" rx="10"/>
+    <text x="509" y="226" class="part">PowerBoost 1000C</text>
+    <text x="509" y="261" class="note">Adafruit #2465 · 充电与负载分配</text>
+    <text x="502" y="298" class="pin">Micro USB 充电输入</text>
+    <text x="502" y="363" class="pin">JST BAT+</text>
+    <text x="502" y="399" class="pin">JST GND</text>
+    <text x="831" y="347" class="pin" text-anchor="end">USB-A 输出</text>
+    <text x="831" y="371" class="note" text-anchor="end">约 5.2 V</text>
+    <text x="631" y="430" class="pin" text-anchor="middle">EN</text>
+    <text x="750" y="430" class="pin" text-anchor="middle">GND</text>
+
+    <rect class="box" x="1050" y="286" width="290" height="258" rx="10"/>
+    <text x="1070" y="324" class="part">Arduino UNO R3</text>
+    <text x="1070" y="361" class="pin">USB 供电口</text>
+    <text x="1070" y="394" class="note">OLED 和 MPU 由 UNO 3.3 V 供电</text>
+    <text x="1070" y="428" class="note">烧录时拔掉左侧供电线</text>
+    <text x="1070" y="452" class="note">把 UNO 的 USB 口接到电脑</text>
+    <text x="1090" y="527" class="pin" text-anchor="middle">3.3 V</text>
+    <text x="1160" y="527" class="pin" text-anchor="middle">GND</text>
+    <text x="1230" y="527" class="pin" text-anchor="middle">A4</text>
+    <text x="1300" y="527" class="pin" text-anchor="middle">A5</text>
+  </g>
+
+  <g id="power-wires">
+    <path class="wire cable" d="M310 242 H379 V292 H477" marker-end="url(#arrow)"/>
+    <path class="wire supply" d="M310 358 H485"/>
+    <path class="wire ground" d="M310 394 H485"/>
+    <circle class="terminal supply" cx="310" cy="358" r="4.5"/>
+    <circle class="terminal ground" cx="310" cy="394" r="4.5"/>
+    <circle class="terminal supply" cx="485" cy="358" r="4.5"/>
+    <circle class="terminal ground" cx="485" cy="394" r="4.5"/>
+    <path class="wire cable" d="M850 355 H1042" marker-end="url(#arrow)"/>
+    <text x="947" y="335" class="note" text-anchor="middle">可拔插 USB 线</text>
+    <text x="947" y="380" class="note" text-anchor="middle">VBUS + GND</text>
+    <path class="wire control" d="M631 449 V497 H672 M673 497 L703 481"/>
+    <path class="wire ground" d="M711 497 H750 V449"/>
+    <circle class="terminal control" cx="672" cy="497" r="4"/>
+    <circle class="terminal ground" cx="711" cy="497" r="4"/>
+    <text x="693" y="525" class="note" text-anchor="middle">SW1 · 两脚拨动开关</text>
+    <text x="693" y="551" class="note" text-anchor="middle">断开＝运行 · 闭合＝关闭输出</text>
+  </g>
+
+  <text x="60" y="593" class="section">OLED 与 MPU6050 接线</text>
+  <g id="peripheral-wires">
+    <path class="wire supply" d="M1090 544 V573 H250 V704"/>
+    <path class="wire ground" d="M1160 544 V606 H340 V704"/>
+    <path class="wire sda" d="M1230 544 V639 H430 V704"/>
+    <path class="wire scl" d="M1300 544 V672 H520 V704"/>
+    <path d="M745 573 V704 M835 606 V704 M925 639 V704" fill="none" stroke="#f8fbf9" stroke-width="11"/>
+    <path class="wire supply" d="M745 573 V704"/>
+    <path class="wire ground" d="M835 606 V704"/>
+    <path class="wire sda" d="M925 639 V704"/>
+    <path class="wire scl" d="M1015 672 V704"/>
+    <circle cx="745" cy="573" r="5" fill="#ac3737"/>
+    <circle cx="835" cy="606" r="5" fill="#27313a"/>
+    <circle cx="925" cy="639" r="5" fill="#196f62"/>
+    <circle cx="1015" cy="672" r="5" fill="#275c9c"/>
+  </g>
+
+  <g id="peripheral-parts">
+    <rect class="box" x="200" y="704" width="370" height="108" rx="10"/>
+    <text x="250" y="731" class="pin" text-anchor="middle">VCC</text>
+    <text x="340" y="731" class="pin" text-anchor="middle">GND</text>
+    <text x="430" y="731" class="pin" text-anchor="middle">SDA</text>
+    <text x="520" y="731" class="pin" text-anchor="middle">SCL</text>
+    <text x="385" y="772" class="part" text-anchor="middle">SSD1306 OLED</text>
+    <text x="385" y="795" class="note" text-anchor="middle">128 × 64 · 按模块丝印认针脚</text>
+
+    <rect class="box" x="695" y="704" width="370" height="108" rx="10"/>
+    <text x="745" y="731" class="pin" text-anchor="middle">VCC</text>
+    <text x="835" y="731" class="pin" text-anchor="middle">GND</text>
+    <text x="925" y="731" class="pin" text-anchor="middle">SDA</text>
+    <text x="1015" y="731" class="pin" text-anchor="middle">SCL</text>
+    <text x="880" y="772" class="part" text-anchor="middle">MPU6050</text>
+    <text x="880" y="795" class="note" text-anchor="middle">AD0 接 GND · 地址 0x68</text>
+  </g>
+
+  <line x1="60" x2="1340" y1="834" y2="834" stroke="#d5e4da" stroke-width="2"/>
+  <text x="60" y="865" class="legend">充电</text>
+  <text x="110" y="865" class="note">SW1 闭合。黄灯充电，绿灯充满。</text>
+  <text x="555" y="865" class="legend">电池运行</text>
+  <text x="633" y="865" class="note">拔掉 Micro USB 充电线，把 SW1 拨到断开位置。</text>
+</svg>

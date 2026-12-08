@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OLED 粒子流体模拟</title>
+<style>
+  :root {
+    color-scheme: dark;
+    font: 15px/1.55 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    background: #101519;
+    color: #ecf3f5;
+    --panel: #182127;
+    --edge: #35464f;
+    --muted: #a8bec8;
+    --accent: #b5e8f3;
+    --mono: "Cascadia Mono", Consolas, monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 1250px; margin: auto; padding: 34px 24px 42px; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: clamp(1.6rem, 4vw, 2.35rem); letter-spacing: -.035em; }
+  h2 { font-size: 1rem; }
+  header p { color: var(--muted); margin: 3px 0 19px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 305px); gap: 14px; align-items: start; }
+  .panel { min-width: 0; padding: 16px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); }
+  .row { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
+  .spread { justify-content: space-between; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .small { font-size: .86rem; }
+  button, input { font: inherit; }
+  button {
+    color: inherit; background: #273740; padding: 7px 11px;
+    border: 1px solid var(--edge); border-radius: 7px; cursor: pointer;
+  }
+  button:hover { background: #344c58; }
+  button.primary { background: var(--accent); color: #14242b; border-color: var(--accent); }
+  button.primary:hover { background: #d8f6fc; }
+  :is(input, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  input { accent-color: var(--accent); }
+  .stage { display: grid; place-items: center; margin: 12px 0; padding: 12px 0; background: #0c1114; border-radius: 8px; }
+  .screen { --scale: 1; width: calc(128px * var(--scale)); outline: 1px solid #55717c; position: relative; }
+  canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+  .grid {
+    pointer-events: none; position: absolute; inset: 0;
+    background-image: linear-gradient(to right, #4f9fbb75 1px, transparent 1px), linear-gradient(to bottom, #4f9fbb75 1px, transparent 1px);
+    background-size: calc(4px * var(--scale)) calc(4px * var(--scale));
+  }
+  .below { min-height: 1.8em; }
+  .actions { margin-top: 12px; }
+  .control { display: block; margin: 14px 0; }
+  .control input { display: block; width: 100%; margin: 4px 0; }
+  .control output { color: var(--accent); }
+  .presets { gap: 5px; margin-top: 8px; }
+  .presets button { min-width: 42px; flex: 1; padding: 4px; }
+  .gravity { margin-top: 11px; display: flex; gap: 12px; align-items: center; }
+  .dial { width: 46px; height: 46px; flex: 0 0 46px; display: grid; place-items: center; border: 1px solid var(--edge); border-radius: 50%; background: #10191e; }
+  #arrow { display: block; font-size: 27px; line-height: 1; color: var(--accent); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 13px 0 0; }
+  .stats div { border-top: 1px solid var(--edge); padding-top: 8px; }
+  .stats dt { color: var(--muted); font-size: .8rem; }
+  .stats dd { margin: 3px 0 0; }
+  .check { display: inline-flex; gap: 5px; align-items: center; }
+  @media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 480px) { main { padding: 22px 10px; } .panel { padding: 11px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>OLED 粒子流体模拟</h1>
+    <p>SSD1306 · 128 × 64 单色像素 · FLIP/PIC</p>
+  </header>
+  <div class="layout">
+    <section class="panel" aria-labelledby="preview-title">
+      <div class="row spread">
+        <h2 id="preview-title">屏幕预览</h2>
+        <div class="row small">
+          <span class="mono muted" id="zoom"></span>
+          <label class="check"><input id="show-grid" type="checkbox">网格线</label>
+          <label class="check"><input id="cell-view" type="checkbox">流体单元</label>
+        </div>
+      </div>
+      <div id="stage" class="stage">
+        <div id="screen" class="screen">
+          <canvas id="oled" width="128" height="64" role="img" aria-label="OLED 流体画面"></canvas>
+          <div id="grid" class="grid" aria-hidden="true" hidden></div>
+        </div>
+      </div>
+      <div class="row spread small mono below">
+        <output id="pixel" class="muted">悬停查看像素</output>
+        <output id="time">0.00 s</output>
+      </div>
+      <div class="row actions">
+        <button class="primary" id="play" type="button">暂停</button>
+        <button id="step" type="button">单帧</button>
+        <button id="reset" type="button">重置液体</button>
+        <button id="export" type="button">导出 PNG</button>
+      </div>
+      <dl class="stats">
+        <div><dt>粒子</dt><dd id="particles" class="mono"></dd></div>
+        <div><dt>亮像素</dt><dd id="lit" class="mono"></dd></div>
+        <div><dt>液体重心 X / Y</dt><dd id="center" class="mono"></dd></div>
+      </dl>
+    </section>
+    <section class="panel" aria-labelledby="parameter-title">
+      <h2 id="parameter-title">流体参数</h2>
+      <div class="gravity">
+        <div class="dial" aria-hidden="true"><span id="arrow">↓</span></div>
+        <output class="mono small" id="vector" aria-label="屏幕重力向量"></output>
+      </div>
+      <label class="control" for="angle">
+        <span class="row spread">重力方向 <output id="angle-label" class="mono" for="angle">0°</output></span>
+        <input id="angle" type="range" min="-180" max="180" step="1" value="0">
+      </label>
+      <div class="presets row" aria-label="重力方向预设">
+        <button data-angle="-90" type="button" aria-label="重力向左">←</button>
+        <button data-angle="0" type="button" aria-label="重力向下">↓</button>
+        <button data-angle="90" type="button" aria-label="重力向右">→</button>
+        <button data-angle="180" type="button" aria-label="重力向上">↑</button>
+      </div>
+      <label class="control" for="strength">
+        <span class="row spread">屏内重力强度 <output id="strength-label" class="mono" for="strength">1.00 g</output></span>
+        <input id="strength" type="range" min="0" max="2" step="0.05" value="1">
+      </label>
+      <label class="control" for="fill">
+        <span class="row spread">初始液量 <output id="fill-label" class="mono" for="fill">55%</output></span>
+        <input id="fill" type="range" min="15" max="78" step="1" value="55">
+      </label>
+      <label class="control" for="flip">
+        <span class="row spread">惯性保留 · FLIP <output id="flip-label" class="mono" for="flip">94%</output></span>
+        <input id="flip" type="range" min="0" max="99" step="1" value="94">
+      </label>
+      <p class="muted small">调低 FLIP 会增加数值阻尼。调整液量会重新铺设粒子。</p>
+    </section>
+  </div>
+</main>
+<script>
+'use strict';
+
+// FLIP/PIC pipeline inspired by PinkiePie1/CH32V203Dev, Apps/fluid_vb.
+// Independent floating-point implementation in screen coordinates (right/down positive).
+const WIDTH = 128;
+const HEIGHT = 64;
+const CELL_PIXELS = 4;
+const COLS = WIDTH / CELL_PIXELS + 2;
+const ROWS = HEIGHT / CELL_PIXELS + 2;
+const SIZE = COLS * ROWS;
+const SUBSTEP = 1 / 120;
+const FRAME_SECONDS = 2 * SUBSTEP;
+const UNIT_GRAVITY = 36;
+const DIAMETER = 0.7;
+const ROW_SPACING = DIAMETER * Math.sqrt(3) / 2;
+const LEFT = Math.fround(1 + DIAMETER / 2);
+const TOP = LEFT;
+const RIGHT = Math.fround(COLS - 1 - DIAMETER / 2);
+const BOTTOM = Math.fround(ROWS - 1 - DIAMETER / 2);
+const WALL_RESTITUTION = 0.15;
+const MAX_SPEED = 42;
+const AIR = 0;
+const FLUID = 1;
+const WALL = 2;
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+function gravityVector(angle, strength) {
+  const radians = angle * Math.PI / 180;
+  const projected = (value) => Math.abs(value) < 1e-10 ? 0 : strength * value;
+  return [projected(Math.sin(radians)), projected(Math.cos(radians))];
+}
+
+class FlipFluid {
+  constructor(fill) {
+    this.type = new Uint8Array(SIZE);
+    this.active = new Int32Array(SIZE);
+    this.bucket = new Int32Array(SIZE);
+    this.density = new Float32Array(SIZE);
+    this.u = this.makeFaces(0, 0.5, 1);
+    this.v = this.makeFaces(0.5, 0, COLS);
+    this.reset(fill);
+  }
+
+  makeFaces(offsetX, offsetY, across) {
+    return { offsetX, offsetY, across, value: new Float32Array(SIZE),
+      previous: new Float32Array(SIZE), weight: new Float32Array(SIZE), valid: new Uint8Array(SIZE) };
+  }
+
+  reset(fill) {
+    const positions = [];
+    for (let row = 0, y = BOTTOM; y >= TOP; row++, y = BOTTOM - row * ROW_SPACING) {
+      for (let x = LEFT + (row % 2) * DIAMETER / 2; x <= RIGHT; x += DIAMETER) {
+        positions.push([x, y]);
+      }
+    }
+    this.count = Math.round(positions.length * fill / 100);
+    this.x = new Float32Array(this.count);
+    this.y = new Float32Array(this.count);
+    this.vx = new Float32Array(this.count);
+    this.vy = new Float32Array(this.count);
+    this.next = new Int32Array(this.count);
+    // Spread the final partial row evenly across the width.
+    const lastY = positions[this.count - 1][1];
+    const rowFirst = positions.findIndex((point) => point[1] === lastY);
+    const rowLast = positions.findLastIndex((point) => point[1] === lastY);
+    const lastCount = this.count - rowFirst;
+    for (let i = 0; i < this.count; i++) {
+      const index = i < rowFirst ? i : rowFirst + Math.floor((i - rowFirst + 0.5) * (rowLast - rowFirst + 1) / lastCount);
+      this.x[i] = positions[index][0];
+      this.y[i] = positions[index][1];
+    }
+    this.markCells();
+    this.updateDensity();
+    let total = 0;
+    for (let i = 0; i < this.activeCount; i++) total += this.density[this.active[i]];
+    this.restDensity = total / this.activeCount;
+  }
+
+  collide(i) {
+    if (this.x[i] <= LEFT && this.vx[i] < 0 || this.x[i] >= RIGHT && this.vx[i] > 0) {
+      this.vx[i] *= -WALL_RESTITUTION;
+    }
+    if (this.y[i] <= TOP && this.vy[i] < 0 || this.y[i] >= BOTTOM && this.vy[i] > 0) {
+      this.vy[i] *= -WALL_RESTITUTION;
+    }
+    this.x[i] = clamp(this.x[i], LEFT, RIGHT);
+    this.y[i] = clamp(this.y[i], TOP, BOTTOM);
+  }
+
+  integrate(gx, gy) {
+    for (let i = 0; i < this.count; i++) {
+      this.vx[i] += gx * SUBSTEP;
+      this.vy[i] += gy * SUBSTEP;
+      this.x[i] += this.vx[i] * SUBSTEP;
+      this.y[i] += this.vy[i] * SUBSTEP;
+      this.collide(i);
+    }
+  }
+
+  separate() {
+    const diameter2 = DIAMETER * DIAMETER;
+    for (let pass = 0; pass < 2; pass++) {
+      this.bucket.fill(-1);
+      for (let i = 0; i < this.count; i++) {
+        const cell = Math.floor(this.x[i]) + COLS * Math.floor(this.y[i]);
+        this.next[i] = this.bucket[cell];
+        this.bucket[cell] = i;
+      }
+      for (let i = 0; i < this.count; i++) {
+        // A previous pair can push this particle past a wall before the pass ends.
+        const x = clamp(Math.floor(this.x[i]), 1, COLS - 2);
+        const y = clamp(Math.floor(this.y[i]), 1, ROWS - 2);
+        for (let by = y - 1; by <= y + 1; by++) {
+          for (let bx = x - 1; bx <= x + 1; bx++) {
+            for (let j = this.bucket[bx + COLS * by]; j !== -1; j = this.next[j]) {
+              if (j <= i) continue;
+              let dx = this.x[j] - this.x[i];
+              let dy = this.y[j] - this.y[i];
+              let d2 = dx * dx + dy * dy;
+              if (d2 >= diameter2) continue;
+              if (d2 < 1e-12) {
+                dx = 1e-6;
+                dy = 0;
+                d2 = dx * dx;
+              }
+              const correction = (DIAMETER / Math.sqrt(d2) - 1) * 0.5;
+              dx *= correction;
+              dy *= correction;
+              this.x[i] -= dx;
+              this.y[i] -= dy;
+              this.x[j] += dx;
+              this.y[j] += dy;
+            }
+          }
+        }
+      }
+      for (let i = 0; i < this.count; i++) this.collide(i);
+    }
+  }
+
+  markCells() {
+    this.type.fill(AIR);
+    for (let x = 0; x < COLS; x++) {
+      this.type[x] = WALL;
+      this.type[x + COLS * (ROWS - 1)] = WALL;
+    }
+    for (let y = 1; y < ROWS - 1; y++) {
+      this.type[y * COLS] = WALL;
+      this.type[y * COLS + COLS - 1] = WALL;
+    }
+    this.activeCount = 0;
+    for (let i = 0; i < this.count; i++) {
+      const cell = Math.floor(this.x[i]) + COLS * Math.floor(this.y[i]);
+      this.type[cell] = FLUID;
+    }
+    for (let cell = COLS + 1; cell < SIZE - COLS; cell++) {
+      if (this.type[cell] === FLUID) this.active[this.activeCount++] = cell;
+    }
+  }
+
+  // Bilinear weights on the cell centers, or on the staggered velocity faces.
+  samplePoints(x, y, visit) {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const tx = x - ix;
+    const ty = y - iy;
+    const base = ix + COLS * iy;
+    visit(base, (1 - tx) * (1 - ty));
+    visit(base + 1, tx * (1 - ty));
+    visit(base + COLS, (1 - tx) * ty);
+    visit(base + COLS + 1, tx * ty);
+  }
+
+  updateDensity() {
+    this.density.fill(0);
+    const addDensity = (cell, w) => { this.density[cell] += w; };
+    for (let i = 0; i < this.count; i++) this.samplePoints(this.x[i] - 0.5, this.y[i] - 0.5, addDensity);
+  }
+
+  deposit(faces, particleVelocity) {
+    const { value, weight, valid, across, offsetX, offsetY } = faces;
+    value.fill(0);
+    weight.fill(0);
+    let velocity;
+    const depositSample = (cell, w) => { value[cell] += velocity * w; weight[cell] += w; };
+    for (let i = 0; i < this.count; i++) {
+      velocity = particleVelocity[i];
+      this.samplePoints(this.x[i] - offsetX, this.y[i] - offsetY, depositSample);
+    }
+    for (let i = 0; i < SIZE; i++) {
+      const a = this.type[i];
+      const b = this.type[i - across];
+      valid[i] = a === FLUID || b === FLUID;
+      value[i] = a !== WALL && b !== WALL && weight[i] > 0 ? value[i] / weight[i] : 0;
+    }
+    faces.previous.set(value);
+  }
+
+  project() {
+    const u = this.u.value;
+    const v = this.v.value;
+    for (let pass = 0; pass < 12; pass++) {
+      // Alternate the solve order to limit directional bias.
+      for (let i = 0; i < this.activeCount; i++) {
+        const cell = this.active[pass % 2 ? this.activeCount - i - 1 : i];
+        const left = Number(this.type[cell - 1] !== WALL);
+        const right = Number(this.type[cell + 1] !== WALL);
+        const top = Number(this.type[cell - COLS] !== WALL);
+        const bottom = Number(this.type[cell + COLS] !== WALL);
+        const free = left + right + top + bottom;
+        const compression = Math.max(0, this.density[cell] - this.restDensity) * 1.25;
+        const divergence = u[cell + 1] - u[cell] + v[cell + COLS] - v[cell];
+        const pressure = (compression - divergence) * 1.75 / free;
+        u[cell] -= left * pressure;
+        u[cell + 1] += right * pressure;
+        v[cell] -= top * pressure;
+        v[cell + COLS] += bottom * pressure;
+      }
+    }
+  }
+
+  sampleVelocity(faces, particleVelocity, flip) {
+    const { value, previous, valid, offsetX, offsetY } = faces;
+    let weight;
+    let pic;
+    let delta;
+    const collect = (cell, w) => {
+      if (!valid[cell]) return;
+      weight += w;
+      pic += value[cell] * w;
+      delta += (value[cell] - previous[cell]) * w;
+    };
+    for (let i = 0; i < this.count; i++) {
+      weight = pic = delta = 0;
+      this.samplePoints(this.x[i] - offsetX, this.y[i] - offsetY, collect);
+      if (weight > 0) particleVelocity[i] = (1 - flip) * pic / weight + flip * (particleVelocity[i] + delta / weight);
+    }
+  }
+
+  advance(gx, gy, flip) {
+    this.integrate(gx, gy);
+    this.separate();
+    this.markCells();
+    this.updateDensity();
+    this.deposit(this.u, this.vx);
+    this.deposit(this.v, this.vy);
+    this.project();
+    this.sampleVelocity(this.u, this.vx, flip);
+    this.sampleVelocity(this.v, this.vy, flip);
+    for (let i = 0; i < this.count; i++) {
+      const speed2 = this.vx[i] ** 2 + this.vy[i] ** 2;
+      if (speed2 > MAX_SPEED ** 2) {
+        const scale = MAX_SPEED / Math.sqrt(speed2);
+        this.vx[i] *= scale;
+        this.vy[i] *= scale;
+      }
+    }
+  }
+}
+
+class OledFrame {
+  constructor() {
+    this.bytes = new Uint8Array(WIDTH * HEIGHT / 8);
+    this.coverage = new Float32Array(WIDTH * HEIGHT);
+  }
+
+  render(fluid, showCells) {
+    this.bytes.fill(0);
+    this.coverage.fill(0);
+    if (!showCells) this.splatParticles(fluid);
+    let lit = 0;
+    for (let y = 0; y < HEIGHT; y++) {
+      const page = (y >> 3) * WIDTH;
+      const bit = 1 << (y & 7);
+      const gridRow = (1 + Math.floor(y / CELL_PIXELS)) * COLS;
+      for (let x = 0; x < WIDTH; x++) {
+        const gridCell = 1 + Math.floor(x / CELL_PIXELS) + gridRow;
+        const on = showCells ? fluid.type[gridCell] === FLUID : this.coverage[x + y * WIDTH] >= 0.71;
+        if (on) {
+          this.bytes[x + page] |= bit;
+          lit++;
+        }
+      }
+    }
+    return lit;
+  }
+
+  splatParticles(fluid) {
+    const reach = 0.79 * CELL_PIXELS;
+    for (let i = 0; i < fluid.count; i++) {
+      const px = (fluid.x[i] - 1) * CELL_PIXELS - 0.5;
+      const py = (fluid.y[i] - 1) * CELL_PIXELS - 0.5;
+      const y0 = Math.max(0, Math.ceil(py - reach));
+      const y1 = Math.min(HEIGHT - 1, Math.floor(py + reach));
+      const x0 = Math.max(0, Math.ceil(px - reach));
+      const x1 = Math.min(WIDTH - 1, Math.floor(px + reach));
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const weight = 1 - ((x - px) ** 2 + (y - py) ** 2) / (reach * reach);
+          if (weight > 0) this.coverage[x + WIDTH * y] += weight * weight;
+        }
+      }
+    }
+  }
+
+  pixel(x, y) { return (this.bytes[(y >> 3) * WIDTH + x] >> (y & 7)) & 1; }
+}
+</script>
+<script>
+'use strict';
+const get = (id) => document.getElementById(id);
+const angle = get('angle');
+const strength = get('strength');
+const fill = get('fill');
+const flip = get('flip');
+const cellView = get('cell-view');
+const screen = get('screen');
+const canvas = get('oled');
+const context = canvas.getContext('2d', { alpha: false });
+const image = context.createImageData(WIDTH, HEIGHT);
+const fluid = new FlipFluid(fill.valueAsNumber);
+const frame = new OledFrame();
+let frameNumber = 0;
+let gravity;
+let flipRatio;
+let hovered = null;
+let running = false;
+let previousTime = null;
+let accumulator = 0;
+let request;
+
+function updateSettings() {
+  gravity = gravityVector(angle.valueAsNumber, strength.valueAsNumber);
+  flipRatio = flip.valueAsNumber / 100;
+  get('arrow').style.transform = `rotate(${-angle.valueAsNumber}deg)`;
+  get('arrow').style.opacity = strength.valueAsNumber ? '1' : '0.25';
+  get('vector').textContent = `X ${gravity[0].toFixed(2)} g · Y ${gravity[1].toFixed(2)} g`;
+  get('angle-label').textContent = `${angle.value}°`;
+  get('strength-label').textContent = `${strength.valueAsNumber.toFixed(2)} g`;
+  get('fill-label').textContent = `${fill.value}%`;
+  get('flip-label').textContent = `${flip.value}%`;
+}
+
+function showPixel() {
+  get('pixel').textContent = hovered ? `X ${hovered.x} · Y ${hovered.y} · ${frame.pixel(hovered.x, hovered.y) ? '亮' : '灭'}` : '悬停查看像素';
+}
+
+function draw() {
+  const lit = frame.render(fluid, cellView.checked);
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      const offset = 4 * (x + y * WIDTH);
+      const value = frame.pixel(x, y) * 255;
+      image.data[offset] = value;
+      image.data[offset + 1] = value;
+      image.data[offset + 2] = value;
+      image.data[offset + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  let sumX = 0;
+  let sumY = 0;
+  for (let i = 0; i < fluid.count; i++) {
+    sumX += fluid.x[i];
+    sumY += fluid.y[i];
+  }
+  const toPixel = (sum) => ((sum / fluid.count - 1) * CELL_PIXELS).toFixed(1);
+  get('center').textContent = `${toPixel(sumX)} / ${toPixel(sumY)}`;
+  get('lit').textContent = `${lit} · ${(100 * lit / (WIDTH * HEIGHT)).toFixed(1)}%`;
+  get('particles').textContent = fluid.count;
+  get('time').textContent = `第 ${frameNumber} 帧 · ${(frameNumber * FRAME_SECONDS).toFixed(2)} s`;
+  showPixel();
+}
+
+function advanceFrame() {
+  const [gx, gy] = gravity;
+  fluid.advance(gx * UNIT_GRAVITY, gy * UNIT_GRAVITY, flipRatio);
+  fluid.advance(gx * UNIT_GRAVITY, gy * UNIT_GRAVITY, flipRatio);
+  frameNumber++;
+}
+
+function animate(now) {
+  if (previousTime !== null) accumulator = Math.min(accumulator + (now - previousTime) / 1000, 6 * FRAME_SECONDS);
+  previousTime = now;
+  let advanced = false;
+  while (accumulator >= FRAME_SECONDS) {
+    accumulator -= FRAME_SECONDS;
+    advanceFrame();
+    advanced = true;
+  }
+  if (advanced) draw();
+  request = requestAnimationFrame(animate);
+}
+
+function setPlaying(play) {
+  running = play;
+  cancelAnimationFrame(request);
+  previousTime = null;
+  accumulator = 0;
+  get('play').textContent = play ? '暂停' : '继续';
+  if (play) request = requestAnimationFrame(animate);
+}
+
+function reset() {
+  fluid.reset(fill.valueAsNumber);
+  frameNumber = 0;
+  accumulator = 0;
+  previousTime = null;
+  draw();
+}
+
+for (const slider of [angle, strength, flip]) slider.addEventListener('input', updateSettings);
+fill.addEventListener('input', () => { updateSettings(); reset(); });
+for (const button of document.querySelectorAll('[data-angle]')) {
+  button.addEventListener('click', () => { angle.value = button.dataset.angle; updateSettings(); });
+}
+get('play').addEventListener('click', () => setPlaying(!running));
+get('step').addEventListener('click', () => { setPlaying(false); advanceFrame(); draw(); });
+get('reset').addEventListener('click', reset);
+get('show-grid').addEventListener('change', (event) => { get('grid').hidden = !event.target.checked; });
+cellView.addEventListener('change', draw);
+canvas.addEventListener('pointermove', (event) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = clamp(Math.floor((event.clientX - rect.left) * WIDTH / rect.width), 0, WIDTH - 1);
+  const y = clamp(Math.floor((event.clientY - rect.top) * HEIGHT / rect.height), 0, HEIGHT - 1);
+  hovered = { x, y };
+  showPixel();
+});
+canvas.addEventListener('pointerleave', () => { hovered = null; showPixel(); });
+get('export').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.download = `oled-flip-${frameNumber}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+});
+const stage = get('stage');
+new ResizeObserver(() => {
+  const zoom = Math.max(1, Math.floor(stage.clientWidth / WIDTH));
+  screen.style.setProperty('--scale', zoom);
+  get('zoom').textContent = `${zoom}×`;
+}).observe(stage);
+updateSettings();
+draw();
+setPlaying(true);
+</script>
+</body>
+</html>

@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UNO OLED 流体调试</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 15px/1.5 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+      color: #e6ede9;
+      background: #101613;
+      --muted: #a2b3aa;
+      --line: #2d4037;
+      --accent: #adf5c7;
+      --mono: "Consolas", "Cascadia Mono", monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1224px; margin: 0 auto; padding: 38px 24px 45px; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(1.65rem, 4vw, 2.3rem); letter-spacing: -.035em; }
+    h2 { font-size: 1rem; font-weight: 650; }
+    button, input { font: inherit; }
+    button {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #25352c;
+      color: inherit;
+      cursor: pointer;
+      padding: 7px 13px;
+    }
+    button:hover { background: #344a3d; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #112219; }
+    button.primary:hover { background: #d3fae0; }
+    :is(button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    input:is([type="range"], [type="checkbox"]) { accent-color: var(--accent); }
+    header { margin-bottom: 19px; }
+    header p { margin-top: 3px; color: var(--muted); }
+    .workspace { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(270px, 310px); }
+    .panel { min-width: 0; border: 1px solid var(--line); border-radius: 13px; background: #19231e; padding: 17px; }
+    .row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+    .spread { justify-content: space-between; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+    .small { font-size: .85rem; }
+    .check { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .stage {
+      display: grid;
+      place-items: center;
+      margin: 13px 0;
+      min-height: 108px;
+      padding: 12px 0;
+      border-radius: 8px;
+      background: #0e1511;
+    }
+    .screen { --scale: 1; position: relative; width: calc(128px * var(--scale)); outline: 1px solid #476254; }
+    canvas { display: block; width: 100%; height: auto; image-rendering: crisp-edges; image-rendering: pixelated; }
+    .grid-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: linear-gradient(to right, #89cba850 1px, transparent 1px),
+                        linear-gradient(to bottom, #89cba850 1px, transparent 1px);
+      background-size: calc(1px * var(--scale)) calc(1px * var(--scale));
+    }
+    .screen[data-scale="1"] .grid-overlay, .screen[data-scale="2"] .grid-overlay {
+      background-size: calc(8px * var(--scale)) calc(8px * var(--scale));
+    }
+    #pixel { min-height: 1.5em; }
+    .axis { margin: 16px 0; }
+    .axis .row { margin-bottom: 4px; }
+    .axis input[type="range"] { width: 100%; margin: 4px 0; }
+    .axis input[type="number"] {
+      width: 5.15rem;
+      color: inherit;
+      padding: 4px 6px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #121b16;
+      text-align: right;
+    }
+    .actions { margin-top: 17px; }
+    .angles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border-top: 1px solid var(--line); margin: 17px 0 0; padding-top: 11px; }
+    .angles dt { color: var(--muted); font-size: .8rem; }
+    .angles dd { margin: 2px 0 0; color: var(--accent); font-size: 1.08rem; }
+    .trace { margin-top: 14px; }
+    .columns { margin-top: 11px; }
+    .column-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+    .column {
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #151e19;
+      font-size: .82rem;
+      white-space: nowrap;
+    }
+    .column span { display: block; }
+    .column .height { color: var(--accent); }
+    .column.selected { border-color: var(--accent); }
+    @media (max-width: 850px) { .workspace { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 580px) {
+      main { padding: 22px 10px 28px; }
+      .panel { padding: 12px; }
+      .column-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 350px) { .column-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>OLED 流体调试</h1>
+      <p>UNO · SSD1306 · <span class="mono">128 × 64</span> 单色像素</p>
+    </header>
+
+    <div class="workspace">
+      <section class="panel" aria-labelledby="screen-title">
+        <div class="row spread">
+          <h2 id="screen-title">屏幕预览</h2>
+          <div class="row small">
+            <span id="scale-label" class="mono muted">1×</span>
+            <label class="check"><input id="show-grid" type="checkbox">像素网格</label>
+            <button id="export" type="button">导出原尺寸 PNG</button>
+          </div>
+        </div>
+        <div id="stage" class="stage">
+          <div id="screen" class="screen">
+            <canvas id="oled" width="128" height="64" role="img" aria-label="128×64 像素的 OLED 流体画面"></canvas>
+            <div id="grid" class="grid-overlay" aria-hidden="true" hidden></div>
+          </div>
+        </div>
+        <div class="row spread small mono">
+          <output id="pixel" class="muted">把指针移到画面上查看像素坐标</output>
+          <output id="timeline">第 0 帧 · 0 ms</output>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="input-title">
+        <h2 id="input-title">倾角输入</h2>
+        <p class="muted small">角度直接输入到固件的流体算法，单位为度。</p>
+        <div class="axis">
+          <div class="row spread">
+            <label for="roll">Roll · 左右</label>
+            <input id="roll-value" class="mono" type="number" min="-180" max="180" step="0.1" value="0" aria-label="Roll 角度数值">
+          </div>
+          <input id="roll" type="range" min="-180" max="180" step="0.1" value="0">
+        </div>
+        <div class="axis">
+          <div class="row spread">
+            <label for="pitch">Pitch · 前后</label>
+            <input id="pitch-value" class="mono" type="number" min="-180" max="180" step="0.1" value="0" aria-label="Pitch 角度数值">
+          </div>
+          <input id="pitch" type="range" min="-180" max="180" step="0.1" value="0">
+        </div>
+        <div class="row actions">
+          <button id="play" class="primary" type="button">暂停</button>
+          <button id="step" type="button">单帧 +40 ms</button>
+          <button id="reset" type="button">归零</button>
+        </div>
+        <dl class="angles">
+          <div><dt>限幅后 Roll</dt><dd id="smooth-roll" class="mono">0.00°</dd></div>
+          <div><dt>限幅后 Pitch</dt><dd id="smooth-pitch" class="mono">0.00°</dd></div>
+        </dl>
+      </section>
+    </div>
+
+    <section class="panel trace" aria-labelledby="columns-title">
+      <div class="row spread">
+        <h2 id="columns-title">16 列液面数据</h2>
+        <p class="small muted">Y 从屏幕顶部向下计数。速度单位为像素/秒。</p>
+      </div>
+      <div id="columns" class="column-grid" aria-label="液面列、绘制起始 Y 和速度"></div>
+    </section>
+  </main>
+
+  <script>
+    'use strict';
+
+    // 对应固件 src/main.cpp 的 updateFluid() 和 renderFluid()。
+    const WIDTH = 128;
+    const HEIGHT = 64;
+    const COLUMNS = 16;
+    const TANK_TOP = 12;
+    const TANK_BOTTOM = 61;
+    const FLUID_LEFT = 5;
+    const FLUID_RIGHT = 123;
+    const FRAME_MS = 40;
+    const f = Math.fround;
+    const FRAME_DT = f(FRAME_MS * f(0.001));
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+    // Adafruit_GFX classic font subset, from glcdfont.c, left to right, bit 0 at the top.
+    /*
+    Copyright (c) 2012 Adafruit Industries. All rights reserved.
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are met:
+    - Redistributions of source code must retain the above copyright notice,
+      this list of conditions and the following disclaimer.
+    - Redistributions in binary form must reproduce the above copyright notice,
+      this list of conditions and the following disclaimer in the documentation
+      and/or other materials provided with the distribution.
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+    ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+    LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+    CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+    SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+    INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+    CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+    ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+    POSSIBILITY OF SUCH DAMAGE.
+    */
+    const glyphs = {
+      ' ': [0, 0, 0, 0, 0],
+      '-': [0x08, 0x08, 0x08, 0x08, 0x08],
+      '0': [0x3E, 0x51, 0x49, 0x45, 0x3E],
+      '1': [0x00, 0x42, 0x7F, 0x40, 0x00],
+      '2': [0x72, 0x49, 0x49, 0x49, 0x46],
+      '3': [0x21, 0x41, 0x49, 0x4D, 0x33],
+      '4': [0x18, 0x14, 0x12, 0x7F, 0x10],
+      '5': [0x27, 0x45, 0x45, 0x45, 0x39],
+      '6': [0x3C, 0x4A, 0x49, 0x49, 0x31],
+      '7': [0x41, 0x21, 0x11, 0x09, 0x07],
+      '8': [0x36, 0x49, 0x49, 0x49, 0x36],
+      '9': [0x46, 0x49, 0x49, 0x29, 0x1E],
+      P: [0x7F, 0x09, 0x09, 0x09, 0x06],
+      R: [0x7F, 0x09, 0x19, 0x29, 0x46]
+    };
+
+    function applyDeadband(value, threshold) {
+      const magnitude = Math.abs(value);
+      if (magnitude <= threshold) return 0;
+      return f(value > 0 ? magnitude - threshold : threshold - magnitude);
+    }
+
+    class Fluid {
+      constructor() {
+        this.surfaceY = new Float32Array(COLUMNS);
+        this.velocity = new Float32Array(COLUMNS);
+        this.pixelY = new Uint8Array(COLUMNS);
+        this.buffer = new Uint8Array(WIDTH * HEIGHT / 8);
+        this.reset();
+      }
+
+      reset() {
+        this.surfaceY.fill(45);
+        this.velocity.fill(0);
+        this.smoothRoll = 0;
+        this.smoothPitch = 0;
+        this.limitedRoll = 0;
+        this.limitedPitch = 0;
+        this.frame = 0;
+        this.render(0, 0);
+      }
+
+      advance(roll, pitch) {
+        roll = f(roll);
+        pitch = f(pitch);
+        const inputAlpha = f(1 - f(Math.exp(f(-FRAME_DT / f(0.22)))));
+        const targetRoll = applyDeadband(roll, 1.5);
+        const targetPitch = applyDeadband(pitch, 1.5);
+        this.smoothRoll = f(this.smoothRoll + f(f(targetRoll - this.smoothRoll) * inputAlpha));
+        this.smoothPitch = f(this.smoothPitch + f(f(targetPitch - this.smoothPitch) * inputAlpha));
+        this.limitedRoll = clamp(this.smoothRoll, -25, 25);
+        this.limitedPitch = clamp(this.smoothPitch, -20, 20);
+
+        let previousLeft = this.surfaceY[0];
+        for (let i = 0; i < COLUMNS; i++) {
+          const previousCenter = this.surfaceY[i];
+          const previousRight = i + 1 < COLUMNS ? this.surfaceY[i + 1] : previousCenter;
+          const neighborForce = f(f(f(previousLeft + previousRight) - f(2 * previousCenter)) * f(1.4));
+          previousLeft = previousCenter;
+          const position = f((i - 7.5) / 7.5);
+          const pitchOffset = f(this.limitedPitch * f(0.22));
+          const rollOffset = f(f(position * this.limitedRoll) * f(0.52));
+          const targetY = f(f(45 + pitchOffset) + rollOffset);
+          const spring = f(f(targetY - previousCenter) * 16);
+          const damping = f(this.velocity[i] * 7.5);
+          const acceleration = f(f(spring - damping) + neighborForce);
+
+          this.velocity[i] = f(this.velocity[i] + f(acceleration * FRAME_DT));
+          this.surfaceY[i] = f(previousCenter + f(this.velocity[i] * FRAME_DT));
+          const bounded = clamp(this.surfaceY[i], TANK_TOP + 3, TANK_BOTTOM - 2);
+          if (bounded !== this.surfaceY[i]) {
+            this.surfaceY[i] = bounded;
+            this.velocity[i] *= f(-0.08);
+          }
+        }
+        this.frame++;
+        this.render(roll, pitch);
+      }
+
+      fillRect(left, top, width, height) {
+        for (let y = top; y < top + height; y++) {
+          const base = (y >> 3) * WIDTH;
+          const bit = 1 << (y & 7);
+          for (let x = left; x < left + width; x++) {
+            this.buffer[base + x] |= bit;
+          }
+        }
+      }
+
+      drawText(text) {
+        let x = 0;
+        for (const char of text) {
+          const glyph = glyphs[char];
+          for (let column = 0; column < glyph.length; column++) {
+            for (let row = 0; row < 8; row++) {
+              if (glyph[column] & (1 << row)) this.fillRect(x + column, 1 + row, 1, 1);
+            }
+          }
+          x += 6;
+        }
+      }
+
+      render(roll, pitch) {
+        this.buffer.fill(0);
+        this.drawText(`R ${Math.trunc(roll)}  P ${Math.trunc(pitch)}`);
+        for (let i = 0; i < COLUMNS; i++) {
+          const left = columnLeft(i);
+          const right = columnLeft(i + 1);
+          const top = clamp(Math.trunc(f(this.surfaceY[i] + 0.5)), TANK_TOP + 3, TANK_BOTTOM - 2);
+          this.pixelY[i] = top;
+          this.fillRect(left, top, right - left, TANK_BOTTOM - top);
+        }
+        this.fillRect(3, TANK_TOP, 1, TANK_BOTTOM - TANK_TOP + 1);
+        this.fillRect(124, TANK_TOP, 1, TANK_BOTTOM - TANK_TOP + 1);
+        this.fillRect(3, TANK_BOTTOM, 122, 1);
+      }
+
+      pixel(x, y) {
+        return (this.buffer[(y >> 3) * WIDTH + x] >> (y & 7)) & 1;
+      }
+    }
+
+    function columnLeft(i) {
+      return FLUID_LEFT + Math.trunc(i * (FLUID_RIGHT - FLUID_LEFT) / COLUMNS);
+    }
+  </script>
+  <script>
+    'use strict';
+
+    const byId = (id) => document.getElementById(id);
+    const fluid = new Fluid();
+    const canvas = byId('oled');
+    const context = canvas.getContext('2d', { alpha: false });
+    const image = context.createImageData(WIDTH, HEIGHT);
+    const axes = ['roll', 'pitch'].map((id) => ({
+      slider: byId(id), number: byId(`${id}-value`), value: 0
+    }));
+    const play = byId('play');
+    const timeline = byId('timeline');
+    const pixelOutput = byId('pixel');
+    let running = true;
+    let lastTime = 0;
+    let elapsed = 0;
+    let animationRequest;
+    let hoveredPixel = null;
+    let highlightedColumn = -1;
+
+    const columns = Array.from({ length: COLUMNS }, (_, index) => {
+      const card = document.createElement('div');
+      card.className = 'column mono';
+      const label = document.createElement('span');
+      label.className = 'muted';
+      label.textContent = `X ${columnLeft(index)}–${columnLeft(index + 1) - 1}`;
+      const height = document.createElement('span');
+      height.className = 'height';
+      const velocity = document.createElement('span');
+      card.append(label, height, velocity);
+      byId('columns').append(card);
+      return { card, height, velocity };
+    });
+
+    function showPixel() {
+      const column = hoveredPixel ? columns.findIndex((_, i) => (
+        hoveredPixel.x >= columnLeft(i) && hoveredPixel.x < columnLeft(i + 1)
+      )) : -1;
+      if (column !== highlightedColumn) {
+        columns[highlightedColumn]?.card.classList.remove('selected');
+        columns[column]?.card.classList.add('selected');
+        highlightedColumn = column;
+      }
+      if (hoveredPixel) {
+        const { x, y } = hoveredPixel;
+        const state = fluid.pixel(x, y) ? '亮' : '灭';
+        pixelOutput.textContent = `x ${x} · y ${y} · ${state}${column < 0 ? '' : ` · 第 ${column + 1} 列`}`;
+      } else {
+        pixelOutput.textContent = '把指针移到画面上查看像素坐标';
+      }
+    }
+
+    function draw() {
+      for (let y = 0; y < HEIGHT; y++) {
+        for (let x = 0; x < WIDTH; x++) {
+          const offset = 4 * (y * WIDTH + x);
+          const value = 255 * fluid.pixel(x, y);
+          image.data[offset] = value;
+          image.data[offset + 1] = value;
+          image.data[offset + 2] = value;
+          image.data[offset + 3] = 255;
+        }
+      }
+      context.putImageData(image, 0, 0);
+      timeline.textContent = `第 ${fluid.frame} 帧 · ${fluid.frame * FRAME_MS} ms`;
+      byId('smooth-roll').textContent = `${fluid.limitedRoll.toFixed(2)}°`;
+      byId('smooth-pitch').textContent = `${fluid.limitedPitch.toFixed(2)}°`;
+      columns.forEach(({ height, velocity }, i) => {
+        height.textContent = `Y ${fluid.pixelY[i]}`;
+        velocity.textContent = `V ${fluid.velocity[i].toFixed(2)}`;
+      });
+      showPixel();
+    }
+
+    function advance() {
+      fluid.advance(axes[0].value, axes[1].value);
+    }
+
+    function animate(time) {
+      if (!lastTime) lastTime = time;
+      elapsed += Math.min(time - lastTime, 200);
+      lastTime = time;
+      let updated = false;
+      while (elapsed >= FRAME_MS) {
+        advance();
+        elapsed -= FRAME_MS;
+        updated = true;
+      }
+      if (updated) draw();
+      animationRequest = requestAnimationFrame(animate);
+    }
+
+    function setRunning(value) {
+      running = value;
+      cancelAnimationFrame(animationRequest);
+      lastTime = 0;
+      elapsed = 0;
+      play.textContent = running ? '暂停' : '继续';
+      if (running) animationRequest = requestAnimationFrame(animate);
+    }
+
+    for (const axis of axes) {
+      axis.slider.addEventListener('input', () => {
+        axis.value = axis.slider.valueAsNumber;
+        axis.number.value = axis.value;
+      });
+      axis.number.addEventListener('input', () => {
+        if (Number.isFinite(axis.number.valueAsNumber)) {
+          axis.value = clamp(axis.number.valueAsNumber, -180, 180);
+          axis.slider.value = axis.value;
+        }
+      });
+      axis.number.addEventListener('change', () => { axis.number.value = axis.value; });
+    }
+
+    play.addEventListener('click', () => setRunning(!running));
+    byId('step').addEventListener('click', () => {
+      setRunning(false);
+      advance();
+      draw();
+    });
+    byId('reset').addEventListener('click', () => {
+      for (const axis of axes) {
+        axis.value = 0;
+        axis.slider.value = 0;
+        axis.number.value = 0;
+      }
+      fluid.reset();
+      setRunning(running);
+      draw();
+    });
+
+    const stage = byId('stage');
+    const screen = byId('screen');
+    new ResizeObserver(() => {
+      const scale = Math.max(1, Math.floor(stage.clientWidth / WIDTH));
+      screen.style.setProperty('--scale', scale);
+      screen.dataset.scale = scale;
+      byId('scale-label').textContent = `${scale}×`;
+    }).observe(stage);
+
+    byId('show-grid').addEventListener('change', (event) => {
+      byId('grid').hidden = !event.target.checked;
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = clamp(Math.floor((event.clientX - rect.left) * WIDTH / rect.width), 0, WIDTH - 1);
+      const y = clamp(Math.floor((event.clientY - rect.top) * HEIGHT / rect.height), 0, HEIGHT - 1);
+      hoveredPixel = { x, y };
+      showPixel();
+    });
+    canvas.addEventListener('pointerleave', () => {
+      hoveredPixel = null;
+      showPixel();
+    });
+    byId('export').addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = `oled-frame-${fluid.frame}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+
+    draw();
+    setRunning(true);
+  </script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960">
+  <defs>
+    <style>
+      text { font-family: "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #18334b; }
+      .small { font-size: 18px; fill: #526476; }
+      .pin { font-size: 21px; font-weight: 600; }
+      .wire { fill: none; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+    </style>
+  </defs>
+  <rect width="1600" height="920" fill="#f7f9fc"/>
+  <rect x="24" y="24" width="1552" height="912" rx="18" fill="white" stroke="#d2dce6" stroke-width="2"/>
+  <text x="800" y="72" text-anchor="middle" font-size="34" font-weight="700">Arduino UNO + MPU6050 + I²C OLED 流体显示接线图</text>
+  <text x="800" y="108" text-anchor="middle" class="small">SSD1306 128×64，自动识别 0x3C 或 0x3D。模块接 3.3V，SDA/SCL 直连 A4/A5</text>
+
+  <!-- 3.3 V power and direct I2C wiring -->
+  <path class="wire" stroke="#c03d3d" d="M540 300 H680 V160 H950 V285 H1010"/>
+  <path class="wire" stroke="#c03d3d" d="M950 160 V645 H1010"/>
+  <path class="wire" stroke="#168269" d="M540 355 H700 V330 H810 H1010"/>
+  <path class="wire" stroke="#168269" d="M810 330 V690 H890"/>
+  <path class="wire" stroke="#168269" d="M910 690 H1010"/>
+  <path class="wire" stroke="#168269" d="M540 410 H590 V760 H900 V375 H1010"/>
+  <path class="wire" stroke="#168269" d="M900 375 V735 H1010"/>
+  <!-- bridge shows the SDA/SCL lines cross without connecting -->
+  <path class="wire" stroke="#168269" d="M890 690 C895 690 895 675 900 675 C905 675 905 690 910 690"/>
+
+  <!-- shared ground -->
+  <path class="wire" stroke="#18334b" d="M540 465 H560 V840 H1500"/>
+  <path class="wire" stroke="#18334b" d="M1460 420 H1500 V840"/>
+  <path class="wire" stroke="#18334b" d="M1460 780 H1500 V840"/>
+
+  <!-- UNO -->
+  <rect x="90" y="190" width="450" height="460" rx="18" fill="#edf5ff" stroke="#176ab5" stroke-width="4"/>
+  <text x="315" y="238" text-anchor="middle" font-size="29" font-weight="700" fill="#176ab5">Arduino UNO R3</text>
+  <text x="130" y="305" class="pin">3.3V</text><text x="240" y="305" class="small">→ 两模块 VCC</text>
+  <text x="130" y="360" class="pin">A4 / SDA</text><text x="275" y="360" class="small">→ OLED 与 MPU SDA</text>
+  <text x="130" y="415" class="pin">A5 / SCL</text><text x="275" y="415" class="small">→ OLED 与 MPU SCL</text>
+  <text x="130" y="470" class="pin">GND</text><text x="230" y="470" class="small">→ 两模块共地</text>
+  <text x="130" y="560" class="small">UNO 的 SDA/SCL 与 A4/A5 同网</text>
+  <text x="130" y="595" class="small">MPU 的 AD0 接 GND，地址为 0x68</text>
+  <circle cx="540" cy="300" r="7" fill="#c03d3d"/>
+  <circle cx="540" cy="355" r="7" fill="#168269"/>
+  <circle cx="540" cy="410" r="7" fill="#168269"/>
+  <circle cx="540" cy="465" r="7" fill="#18334b"/>
+
+  <!-- MPU6050 -->
+  <rect x="1010" y="190" width="450" height="310" rx="18" fill="#edf5ff" stroke="#176ab5" stroke-width="4"/>
+  <text x="1235" y="238" text-anchor="middle" font-size="28" font-weight="700" fill="#176ab5">MPU6050 / GY-521</text>
+  <text x="1050" y="290" class="pin">VCC</text><text x="1160" y="290" class="small">← UNO 3.3V</text>
+  <text x="1050" y="335" class="pin">SDA</text><text x="1160" y="335" class="small">← A4 / SDA</text>
+  <text x="1050" y="380" class="pin">SCL</text><text x="1160" y="380" class="small">← A5 / SCL</text>
+  <text x="1050" y="425" class="pin">GND</text><text x="1160" y="425" class="small">→ 共地</text>
+  <text x="1050" y="470" class="small">AD0 → GND；INT、XDA、XCL 不接</text>
+  <circle cx="1010" cy="285" r="7" fill="#c03d3d"/>
+  <circle cx="1010" cy="330" r="7" fill="#168269"/>
+  <circle cx="1010" cy="375" r="7" fill="#168269"/>
+  <circle cx="1460" cy="420" r="7" fill="#18334b"/>
+
+  <!-- OLED -->
+  <rect x="1010" y="560" width="450" height="240" rx="18" fill="#effaf5" stroke="#168269" stroke-width="4"/>
+  <text x="1235" y="605" text-anchor="middle" font-size="28" font-weight="700" fill="#168269">I²C OLED（照片中的屏）</text>
+  <text x="1050" y="650" class="pin">VCC</text><text x="1160" y="650" class="small">← UNO 3.3V</text>
+  <text x="1050" y="695" class="pin">SDA</text><text x="1160" y="695" class="small">← A4 / SDA</text>
+  <text x="1050" y="740" class="pin">SCL</text><text x="1160" y="740" class="small">← A5 / SCL</text>
+  <text x="1050" y="785" class="pin">GND</text><text x="1160" y="785" class="small">→ 共地</text>
+  <circle cx="1010" cy="645" r="7" fill="#c03d3d"/>
+  <circle cx="1010" cy="690" r="7" fill="#168269"/>
+  <circle cx="1010" cy="735" r="7" fill="#168269"/>
+  <circle cx="1460" cy="780" r="7" fill="#18334b"/>
+
+  <path d="M950 675 C950 667 960 667 960 675" fill="none" stroke="#168269" stroke-width="4"/>
+  <text x="585" y="288" font-size="17" font-weight="700" fill="#c03d3d">3.3V</text>
+  <text x="620" y="340" font-size="17" font-weight="700" fill="#168269">SDA</text>
+  <text x="565" y="745" font-size="17" font-weight="700" fill="#168269">SCL</text>
+  <text x="80" y="870" font-size="18" font-weight="700">GND 共地</text>
+
+  <rect x="80" y="890" width="1380" height="45" rx="10" fill="#f4f7fa" stroke="#cbd5df" stroke-width="2"/>
+  <text x="105" y="919" font-size="17" fill="#526476">直连要求模块板载 SDA/SCL 上拉到 3.3V。若没有上拉，SDA、SCL 各需一只 4.7 kΩ 电阻接 3.3V；UNO 的 3.3V 引脚限流约 50mA。</text>
+</svg>
